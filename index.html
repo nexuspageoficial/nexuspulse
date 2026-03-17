@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Nexus Pulse</title>
+<style>
+:root{--accent:#00d4ff}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;touch-action:manipulation;font-family:system-ui,-apple-system,sans-serif}
+body{
+  background:linear-gradient(180deg,#0a0a0a,#111122);
+  color:#eafaff; display:flex; justify-content:center;
+  min-height:100vh; padding:20px; overflow-x:hidden;
+}
+.container{width:100%;max-width:420px;text-align:center}
+
+/* Header & Settings */
+.header-ui { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 5px; }
+.title-area { text-align: left; }
+h1{font-size:16px;opacity:.8;letter-spacing:3px;font-weight:900;color:var(--accent);text-transform:uppercase;margin-bottom:2px}
+.version{font-size:10px;opacity:0.4;letter-spacing:1px}
+.settings-btn { cursor: pointer; font-size: 20px; opacity: 0.7; padding: 5px; transition: 0.2s; }
+.settings-btn:hover { opacity: 1; transform: rotate(45deg); }
+
+#level{font-size:12px;opacity:.5;margin-bottom:5px;margin-top:10px}
+#xp-wrap{height:4px;background:#222;border-radius:2px;margin-bottom:10px;overflow:hidden}
+#xp-fill{height:100%;width:0%;background:var(--accent);transition:width 0.3s}
+
+#credits{font-size:42px;font-weight:700;margin:10px 0;color:var(--accent);text-shadow:0 0 15px rgba(0,212,255,0.2)}
+#cps{font-size:12px;margin-bottom:6px;font-weight:bold}
+
+.cooldown{height:6px;background:#222;margin:15px 0;border-radius:3px;overflow:hidden}
+.fill{height:100%;width:0;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+
+.button{
+  width:220px;height:220px;margin:auto;border-radius:50%;
+  border:3px solid var(--accent);
+  display:flex;align-items:center;justify-content:center;
+  background:#111;color:var(--accent);cursor:pointer;
+  position:relative;transition:.1s;font-weight:bold;font-size:20px;
+}
+.button:active{transform:scale(0.92)}
+.button.disabled{opacity:0.3;filter:grayscale(1);pointer-events:none}
+.small{width:140px;height:140px;font-size:14px}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}
+#pps{font-size:13px;opacity:.7;margin:10px 0}
+
+.shop-container{max-height:25vh;overflow-y:auto;margin-top:20px;text-align:left;padding-right:5px}
+.card{background:#111;border:1px solid #222;border-radius:8px;padding:12px;margin-bottom:8px;cursor:pointer}
+.card.enabled{border-color:rgba(0,212,255,0.4);background:#161625}
+.card.disabled{opacity:.4}
+
+.ach-list{text-align:left;margin-top:20px;font-size:11px}
+.ach{padding:6px;border-bottom:1px solid #222;opacity:0.4}
+.done{color:var(--accent);opacity:1;font-weight:bold}
+
+/* Modals */
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); display: flex; justify-content: center; align-items: center; z-index: 2000; padding: 20px; }
+.modal-content { background: #111; border: 2px solid var(--accent); padding: 25px; border-radius: 15px; width: 100%; max-width: 320px; text-align: center; }
+input { width: 100%; padding: 12px; margin: 15px 0; border-radius: 8px; border: 1px solid #333; background: #000; color: #fff; text-align: center; }
+.btn-main { background: var(--accent); color: #000; border: none; padding: 12px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; width: 100%; }
+
+#ascendBtn,#infBtn{ width:100%;padding:12px;border-radius:8px;border:none;font-weight:bold;margin-top:10px;cursor:pointer;display:none; }
+#ascendBtn{background:var(--accent);color:#000}
+#infBtn{background:transparent;border:1px solid var(--accent);color:var(--accent)}
+
+.toast{ position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--accent);color:#000;padding:12px 20px;border-radius:10px;font-weight:bold;opacity:0;transition:.4s;z-index:3000;pointer-events:none; }
+.float{position:absolute;pointer-events:none;font-size:18px;font-weight:900;color:#fff;animation:f .5s forwards;z-index:100}
+@keyframes f{to{transform:translateY(-40px);opacity:0}}
+.infinite{animation:wave 1s infinite alternate}
+@keyframes wave{from{filter:brightness(1)}to{filter:brightness(1.4) hue-rotate(20deg)}}
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<div id="authModal" class="modal" style="display:none">
+  <div class="modal-content">
+    <h2 style="color:var(--accent)">Bienvenido</h2>
+    <p style="font-size:12px; opacity:0.7; margin-top:5px">Elige tu nombre de usuario para siempre.</p>
+    <input type="text" id="userInput" placeholder="Nombre de usuario..." maxlength="12">
+    <button class="btn-main" onclick="registerUser()">EMPEZAR</button>
+  </div>
+</div>
+
+<div id="settingsModal" class="modal" style="display:none">
+  <div class="modal-content">
+    <h3 id="displayUser" style="color:var(--accent)">Usuario</h3>
+    <p style="font-size:11px; opacity:0.5; margin-bottom:20px">Nexus Pulse v1.0.0</p>
+    <button class="btn-main" style="background:#ff4444; color:white; margin-bottom:10px" onclick="resetGame()">BORRAR PROGRESO</button>
+    <button class="btn-main" style="background:transparent; border:1px solid #333; color:#fff" onclick="toggleSettings()">CERRAR</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="header-ui">
+    <div class="title-area">
+      <h1>NEXUS PULSE</h1>
+      <div class="version">v1.0.0</div>
+    </div>
+    <div class="settings-btn" onclick="toggleSettings()">⚙️</div>
+  </div>
+
+  <div id="level">Nivel 0 - Novato</div>
+  <div id="xp-wrap"><div id="xp-fill"></div></div>
+
+  <div id="credits">0</div>
+  <div id="cps">CPS: 0.0</div>
+
+  <div id="core" class="button">PULSE</div>
+  <div class="cooldown"><div id="cd" class="fill"></div></div>
+
+  <div id="grid" class="grid"></div>
+  <div id="pps">Per second: 0.0</div>
+
+  <button id="ascendBtn">ASCENDER (Bonus +25%)</button>
+  <button id="infBtn">INFINITE NEXUS</button>
+
+  <div class="shop-container" id="shop"></div>
+
+  <div class="ach-list">
+    <h3 style="font-size:11px;opacity:0.4;margin-bottom:8px;text-transform:uppercase">Logros</h3>
+    <div id="ach"></div>
+  </div>
+</div>
+
+<script>
+let currentUser = "";
+let credits=0,xp=0,pps=0,totalCredits=0,totalClicks=0,ascension=0;
+let cycle=0,canTap=true,cooldownTime=2000,infReady=true;
+let clickTimes=[];
+
+const ranks=[[0,"Novato"],[5,"Aprendiz"],[10,"Iniciado"],[20,"Competente"],[35,"Avanzado"],[55,"Experto"],[80,"Maestro"],[110,"Elite"],[150,"Vanguard"],[200,"Legendario"],[300,"Ascendido"]];
+const buttons=[{id:"core",mult:1,unlock:0,el:document.getElementById("core")},{id:"echo",mult:1.5,unlock:15},{id:"flux",mult:3,unlock:30},{id:"void",mult:7,unlock:50},{id:"nexus",mult:15,unlock:80}];
+const upgrades=[{name:"Node",base:15,pps:0.1,count:0},{name:"Link",base:90,pps:0.7,count:0},{name:"Pulse",base:320,pps:3,count:0,special:true},{name:"Echo",base:1200,pps:12,count:0},{name:"Flux",base:4800,pps:45,count:0},{name:"Void",base:18000,pps:180,count:0}];
+const achievements=[["Iniciante! → 6 CPS",()=>getCPS()>=6],["Constante → 1000 clicks",()=>totalClicks>=1000],["Acelerado → 20 CPS",()=>getCPS()>=20],["Productivo → 1000 Credits",()=>totalCredits>=1000],["Veterano → Nivel 20",()=>Math.floor(xp/1000)>=20]];
+let doneStatus=new Array(achievements.length).fill(false);
+
+// --- AUTH & SAVE LOGIC ---
+function registerUser() {
+  const name = document.getElementById("userInput").value.trim();
+  if(name.length < 2) return alert("Nombre demasiado corto");
+  currentUser = name;
+  localStorage.setItem("nexus_user", name);
+  document.getElementById("authModal").style.display = "none";
+  saveGame();
+  update();
+}
+
+function saveGame() {
+  if(!currentUser) return;
+  const data = { credits, xp, pps, totalCredits, totalClicks, ascension, doneStatus, 
+                 upgrades: upgrades.map(u => u.count), cooldownTime };
+  localStorage.setItem("nexus_data_" + currentUser, JSON.stringify(data));
+}
+
+function loadGame() {
+  const savedUser = localStorage.getItem("nexus_user");
+  if(!savedUser) {
+    document.getElementById("authModal").style.display = "flex";
+    return;
+  }
+  currentUser = savedUser;
+  const savedData = localStorage.getItem("nexus_data_" + currentUser);
+  if(savedData) {
+    const d = JSON.parse(savedData);
+    credits = d.credits; xp = d.xp; pps = d.pps; totalCredits = d.totalCredits;
+    totalClicks = d.totalClicks; ascension = d.ascension; cooldownTime = d.cooldownTime || 2000;
+    if(d.doneStatus) doneStatus = d.doneStatus;
+    if(d.upgrades) d.upgrades.forEach((count, i) => { if(upgrades[i]) upgrades[i].count = count; });
+  }
+  update();
+}
+
+function resetGame() {
+  if(confirm("¿Seguro? Se borrará todo tu progreso para siempre.")) {
+    localStorage.clear();
+    location.reload();
+  }
+}
+
+function toggleSettings() {
+  const m = document.getElementById("settingsModal");
+  document.getElementById("displayUser").textContent = currentUser || "Usuario";
+  m.style.display = m.style.display === "none" ? "flex" : "none";
+}
+
+// --- GAME LOGIC ---
+function getCPS(){
+  let now=Date.now();
+  clickTimes=clickTimes.filter(t=>now-t<1000);
+  return clickTimes.length;
+}
+
+function tap(mult,event){
+  if(!canTap)return;
+  if(event && event.type === 'contextmenu') event.preventDefault();
+  let gain=mult*(1+ascension*0.25);
+  credits+=gain; totalCredits+=gain; xp+=12; totalClicks++;
+  clickTimes.push(Date.now());
+  anim(gain, event ? event.currentTarget : document.getElementById("core"));
+  update();
+}
+
+function anim(val,el){
+  const rect = el.getBoundingClientRect();
+  const f=document.createElement("div");
+  f.className="float"; f.textContent="+"+Math.floor(val);
+  f.style.left=(rect.left + rect.width/2)+"px"; f.style.top=(rect.top + rect.height/2)+"px";
+  document.body.appendChild(f);
+  setTimeout(()=>f.remove(),500);
+}
+
+document.getElementById("core").onclick=(e)=>tap(1,e);
+document.getElementById("core").oncontextmenu=(e)=>tap(1,e);
+
+function update(){
+  const lvl=Math.floor(xp/1000);
+  document.getElementById("credits").textContent=Math.floor(credits).toLocaleString();
+  document.getElementById("level").textContent=`Nivel ${lvl} - ${ranks.findLast(r=>lvl>=r[0])[1]}`;
+  document.getElementById("cps").textContent="CPS: "+getCPS().toFixed(1);
+  document.getElementById("pps").textContent="Per second: "+pps.toFixed(1);
+  document.getElementById("xp-fill").style.width=(xp%1000/1000*100)+"%";
+
+  const shop=document.getElementById("shop");
+  shop.innerHTML="";
+  upgrades.forEach((u,i)=>{
+    let cost=Math.floor(u.base*Math.pow(1.16,u.count));
+    let d=document.createElement("div");
+    d.className="card "+(credits>=cost?"enabled":"disabled");
+    d.innerHTML=`<b>${u.name} x${u.count}</b><br><small>Cost: ${cost}</small>`;
+    d.onclick=()=>{
+      if(credits<cost)return;
+      credits-=cost; u.count++; pps+=u.pps;
+      if(u.special)cooldownTime*=0.92;
+      update();
+    };
+    shop.appendChild(d);
+  });
+
+  const achEl=document.getElementById("ach");
+  achEl.innerHTML="";
+  achievements.forEach((a,i)=>{
+    if(!doneStatus[i] && a[1]()){doneStatus[i]=true; showToast(a[0])}
+    let d=document.createElement("div");
+    d.className="ach "+(doneStatus[i]?"done":"");
+    d.textContent=(doneStatus[i]?"✔ ":"")+a[0];
+    achEl.appendChild(d);
+  });
+
+  buttons.forEach(b=>{
+    if(!b.el && lvl>=b.unlock && b.id!=="core"){
+      let btn=document.createElement("div");
+      btn.className="button small"; btn.textContent=b.id.toUpperCase();
+      document.getElementById("grid").appendChild(btn);
+      b.el=btn; btn.onclick=(e)=>tap(b.mult,e); btn.oncontextmenu=(e)=>tap(b.mult,e);
+    }
+  });
+
+  if(lvl>=100) document.getElementById("ascendBtn").style.display="block";
+  if(ascension>0) document.getElementById("infBtn").style.display="block";
+}
+
+function showToast(t){
+  const toast=document.getElementById("toast");
+  toast.textContent="🏆 "+t; toast.style.opacity=1;
+  setTimeout(()=>toast.style.opacity=0,3000);
+}
+
+function cooldown(){
+  canTap=false;
+  const cdBar=document.getElementById("cd");
+  document.querySelectorAll('.button').forEach(b=>b.classList.add('disabled'));
+  cdBar.style.transition="none"; cdBar.style.width="0%";
+  requestAnimationFrame(()=>{
+    cdBar.style.transition=`width ${cooldownTime}ms linear`;
+    cdBar.style.width="100%";
+  });
+  setTimeout(()=>{
+    canTap=true;
+    document.querySelectorAll('.button').forEach(b=>b.classList.remove('disabled'));
+    cdBar.style.width="0%";
+  },cooldownTime);
+}
+
+document.getElementById("ascendBtn").onclick=()=>{
+  ascension++; credits=0; pps=0; xp=0;
+  upgrades.forEach(u=>u.count=0);
+  document.getElementById("grid").innerHTML="";
+  buttons.forEach(b=>{if(b.id!=="core")b.el=null});
+  saveGame();
+  update();
+};
+
+document.getElementById("infBtn").onclick=()=>{
+  if(!infReady)return;
+  infReady=false; document.body.classList.add("infinite");
+  let oldPps=pps; pps*=3;
+  setTimeout(()=>{ document.body.classList.remove("infinite"); pps=oldPps; },15000);
+  setTimeout(()=>infReady=true,300000);
+};
+
+// Loops
+setInterval(()=>{
+  credits+=pps*(1+ascension*0.25);
+  totalCredits+=pps;
+  cycle++;
+  if(cycle>=10){cooldown();cycle=0}
+  update();
+},1000);
+
+setInterval(saveGame, 30000); // Auto-save cada 30s
+window.addEventListener("beforeunload", saveGame);
+
+loadGame();
+</script>
+</body>
+</html>
